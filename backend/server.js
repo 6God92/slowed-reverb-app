@@ -34,26 +34,44 @@ app.post('/api/process', upload.single('audiofile'), (req, res) => {
     // On convertit la valeur de la reverb (0 à 1) pour le filtre aecho de FFmpeg
     // aecho=in_gain:out_gain:delays:decays
     const delay = 60; // millisecondes (taille de la pièce)
-    const decay = req.body.reverb || 0.5; // durée de la réverbération
+    const decay = parseFloat(req.body.reverb) || 0.5; // durée de la réverbération
+    const bassBoost = parseFloat(req.body.bassBoost) || 0; // gain en dB pour le bass boost
+    const format = req.body.format || 'mp3'; // format d'export ('mp3' ou 'wav')
 
     const inputPath = req.file.path;
-    const outputFilename = `slowed_${Date.now()}.mp3`;
+    const ext = format === 'wav' ? 'wav' : 'mp3';
+    const outputFilename = `slowed_${Date.now()}.${ext}`;
     const outputPath = path.join(processedDir, outputFilename);
 
-    console.log(`Lancement du traitement pour : ${req.file.originalname}`);
+    console.log(`Lancement du traitement pour : ${req.file.originalname} (${format.toUpperCase()})`);
 
     // Configuration des filtres audio FFmpeg
     // 1. asetrate: modifie le pitch et le tempo ensemble (on assume une base standard de 44100Hz)
     // 2. aresample: remet le fichier à un format standard pour les lecteurs
-    // 3. aecho: applique la réverbération
+    // 3. bass: égaliseur étagère (shelf) pour booster les basses si activé
+    // 4. aecho: applique la réverbération
+    // 5. alimiter: limiteur de crête pour éviter la distorsion par saturation (clipping)
     const audioFilters = [
         `asetrate=44100*${speed}`,
-        `aresample=44100`,
-        `aecho=0.8:0.9:${delay}:${decay}`
+        `aresample=44100`
     ];
 
-    ffmpeg(inputPath)
-        .audioFilters(audioFilters)
+    if (bassBoost > 0) {
+        audioFilters.push(`bass=g=${bassBoost}`);
+    }
+
+    audioFilters.push(`aecho=0.8:0.9:${delay}:${decay}`);
+    audioFilters.push('alimiter=limit=-1dB');
+
+    let ffmpegCmd = ffmpeg(inputPath).audioFilters(audioFilters);
+
+    if (format === 'wav') {
+        ffmpegCmd = ffmpegCmd.toFormat('wav').audioCodec('pcm_s16le');
+    } else {
+        ffmpegCmd = ffmpegCmd.toFormat('mp3').audioBitrate('320k');
+    }
+
+    ffmpegCmd
         .on('end', () => {
             console.log('Traitement terminé avec succès !');
             // On peut supprimer le fichier temporaire d'origine pour faire de la place

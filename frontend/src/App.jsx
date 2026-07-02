@@ -105,8 +105,17 @@ function App() {
   const [audioFile, setAudioFile] = useState(null)
   const [speed, setSpeed] = useState(0.85)
   const [reverb, setReverb] = useState(0.5)
+  const [bassBoost, setBassBoost] = useState(0)
+  const [format, setFormat] = useState('mp3')
   const [isLoading, setIsLoading] = useState(false)
   const [processedFileUrl, setProcessedFileUrl] = useState(null)
+
+  const getDownloadFilename = () => {
+    if (!audioFile) return 'slowed_audio';
+    const lastDot = audioFile.name.lastIndexOf('.');
+    const baseName = lastDot !== -1 ? audioFile.name.substring(0, lastDot) : audioFile.name;
+    return `slowed_${baseName}.${format}`;
+  };
 
   const handleFileChange = (event) => {
     if (event.target.files && event.target.files[0]) {
@@ -124,6 +133,8 @@ function App() {
     formData.append('audiofile', audioFile);
     formData.append('speed', speed);
     formData.append('reverb', reverb);
+    formData.append('bassBoost', bassBoost);
+    formData.append('format', format);
 
     try {
       const response = await fetch('http://localhost:3000/api/process', {
@@ -197,7 +208,7 @@ function App() {
             />
           </div>
 
-          <div>
+          <div style={{ marginBottom: '20px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
               <span style={{ fontSize: '14px', color: '#aaa' }}>Réverbération</span>
               <span style={{ fontSize: '14px', fontWeight: 'bold', color: '#bb86fc' }}>{Math.round(reverb * 100)}%</span>
@@ -207,6 +218,58 @@ function App() {
               value={reverb} onChange={(e) => setReverb(parseFloat(e.target.value))}
               style={{ width: '100%', accentColor: '#bb86fc', cursor: 'pointer' }}
             />
+          </div>
+
+          <div style={{ marginBottom: '20px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
+              <span style={{ fontSize: '14px', color: '#aaa' }}>Bass Boost</span>
+              <span style={{ fontSize: '14px', fontWeight: 'bold', color: '#bb86fc' }}>{bassBoost === 0 ? 'Désactivé' : `+${bassBoost} dB`}</span>
+            </div>
+            <input
+              type="range" min="0" max="15" step="1"
+              value={bassBoost} onChange={(e) => setBassBoost(parseInt(e.target.value))}
+              style={{ width: '100%', accentColor: '#bb86fc', cursor: 'pointer' }}
+            />
+          </div>
+
+          <div>
+            <span style={{ display: 'block', fontSize: '14px', color: '#aaa', marginBottom: '10px' }}>Format d'exportation</span>
+            <div style={{ display: 'flex', gap: '10px' }}>
+              <button
+                type="button"
+                onClick={() => setFormat('mp3')}
+                style={{
+                  flex: 1,
+                  padding: '10px',
+                  borderRadius: '8px',
+                  border: format === 'mp3' ? 'none' : '1px solid #444',
+                  background: format === 'mp3' ? 'linear-gradient(90deg, #bb86fc, #ff79c6)' : 'transparent',
+                  color: format === 'mp3' ? '#121212' : '#aaa',
+                  fontWeight: 'bold',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s ease'
+                }}
+              >
+                MP3 (320 kbps)
+              </button>
+              <button
+                type="button"
+                onClick={() => setFormat('wav')}
+                style={{
+                  flex: 1,
+                  padding: '10px',
+                  borderRadius: '8px',
+                  border: format === 'wav' ? 'none' : '1px solid #444',
+                  background: format === 'wav' ? 'linear-gradient(90deg, #bb86fc, #ff79c6)' : 'transparent',
+                  color: format === 'wav' ? '#121212' : '#aaa',
+                  fontWeight: 'bold',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s ease'
+                }}
+              >
+                WAV (Lossless)
+              </button>
+            </div>
           </div>
         </div>
 
@@ -237,13 +300,13 @@ function App() {
           <AudioVisualizer audioUrl={processedFileUrl} />
 
           <a
-            href={processedFileUrl} download={`slowed_${audioFile?.name}`}
+            href={processedFileUrl} download={getDownloadFilename()}
             style={{
               display: 'block', textAlign: 'center', padding: '12px', backgroundColor: '#252525',
               color: '#fff', textDecoration: 'none', borderRadius: '8px', border: '1px solid #444', fontWeight: '500'
             }}
           >
-            Télécharger (.mp3)
+            Télécharger (.{format.toUpperCase()})
           </a>
         </div>
       )}
