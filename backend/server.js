@@ -72,6 +72,9 @@ app.post('/api/process', upload.single('audiofile'), (req, res) => {
     }
 
     ffmpegCmd
+        .on('start', (commandLine) => {
+            console.log('Spawned FFmpeg with command:', commandLine);
+        })
         .on('end', () => {
             console.log('Traitement terminé avec succès !');
             // On peut supprimer le fichier temporaire d'origine pour faire de la place
